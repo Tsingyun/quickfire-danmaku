@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         快速发射 · 直播弹幕一键发射
 // @namespace    https://github.com/Tsingyun/quickfire-danmaku
-// @version      1.1.0
-// @description  右侧快速发射面板：默认只展示少量常用词条，可展开左侧滚动页使用全部词条，点击即刻发送。支持斗鱼 / 虎牙 / B站直播 / YouTube / Mildom。
+// @version      1.1.1
+// @description  右侧快速发射面板：默认只展示少量常用词条，可展开左侧滚动页使用其余词条，点击空白自动收起，点击即刻发送。支持斗鱼 / 虎牙 / B站直播 / YouTube / Mildom。
 // @author       Tsingyun
 // @homepageURL  https://github.com/Tsingyun/quickfire-danmaku
 // @supportURL   https://github.com/Tsingyun/quickfire-danmaku/issues
