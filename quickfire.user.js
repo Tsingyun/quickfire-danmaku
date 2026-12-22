@@ -35,7 +35,7 @@
     const MAX_LEN = 30;
     const MAX_WORDS = 15;
     const DEFAULT_EXPAND = 5;
-    const PANEL_W = 135;
+    const PANEL_W = 120;
 
     const hostname = location.hostname;
     let SITE = '';
@@ -326,7 +326,7 @@
 
   /* 主面板 */
   .panel {
-    width: 135px; overflow: hidden;
+    width: 120px; overflow: hidden;
     background: linear-gradient(180deg, rgba(255,255,255,.97), rgba(246,252,255,.95));
     border: 1px solid rgba(255,255,255,.95); border-right: 0;
     border-radius: 18px 0 0 18px;
@@ -334,7 +334,7 @@
     -webkit-backdrop-filter: blur(18px) saturate(1.35);
     backdrop-filter: blur(18px) saturate(1.35);
   }
-  .panel.editing { width: 135px; }
+  .panel.editing { width: 120px; }
 
   .head {
     display: flex; align-items: center; gap: 3px; height: 44px; padding: 0 4px 0 7px;
@@ -345,7 +345,7 @@
   .grip { display: none; }
   .grip svg { width: 10px; height: 16px; fill: #a3c6db; }
   .brand {
-    flex: none; width: 22px; height: 22px; border-radius: 7px; display: grid; place-items: center;
+    display: none;
     background: linear-gradient(150deg, #35d5ff, #00a6e5 55%, #5d7dff);
     box-shadow: 0 5px 12px -4px rgba(0, 156, 226, .65), inset 0 1px 0 rgba(255,255,255,.4);
   }
@@ -520,7 +520,7 @@
   /* 左侧展开的全部词条页 */
   .drawer {
     position: absolute; right: calc(100% + 8px); top: 0;
-    width: 135px; max-height: min(64vh, 392px);
+    width: 120px; max-height: min(64vh, 392px);
     display: flex; flex-direction: column; overflow: hidden;
     background: linear-gradient(180deg, rgba(255,255,255,.97), rgba(246,252,255,.95));
     border: 1px solid rgba(255,255,255,.95); border-radius: 14px;
@@ -638,7 +638,8 @@
     }
 
     function renderDrawer() {
-        if (!foldOpen || !words.length) {
+        const rest = words.slice(expandCount);
+        if (!foldOpen || !rest.length) {
             drawer.hidden = true;
             drawer.innerHTML = '';
             return;
@@ -649,16 +650,16 @@
         const headEl = document.createElement('div');
         headEl.className = 'drawer-head';
         const titleEl = document.createElement('span');
-        titleEl.textContent = '全部词条';
+        titleEl.textContent = '更多词条';
         const countEl = document.createElement('span');
         countEl.className = 'drawer-count';
-        countEl.textContent = String(words.length);
+        countEl.textContent = String(rest.length);
         headEl.appendChild(titleEl);
         headEl.appendChild(countEl);
 
         const listEl = document.createElement('div');
         listEl.className = 'drawer-list';
-        words.forEach(w => listEl.appendChild(createWordButton(w)));
+        rest.forEach(w => listEl.appendChild(createWordButton(w)));
 
         drawer.appendChild(headEl);
         drawer.appendChild(listEl);
@@ -943,6 +944,16 @@
         foldOpen = !foldOpen;
         syncMore();
     });
+
+    // 点击页面其他空白区域时，自动收起展开页
+    document.addEventListener('pointerdown', e => {
+        if (!foldOpen) return;
+        if (e.composedPath && e.composedPath().indexOf(host) !== -1) return;
+        if (!e.composedPath && host.contains(e.target)) return;
+        foldOpen = false;
+        if (wordsBox.classList.contains('editor')) renderDrawer();
+        else syncMore();
+    }, true);
     $('helpBtn').addEventListener('click', () => {
         const box = $('helpBox');
         box.hidden = !box.hidden;
