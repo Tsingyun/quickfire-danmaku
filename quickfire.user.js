@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         快速发射 · 直播弹幕一键发射
 // @namespace    https://github.com/Tsingyun/quickfire-danmaku
-// @version      1.1.1
-// @description  右侧快速发射面板：默认只展示少量常用词条，可展开左侧滚动页使用其余词条，点击空白自动收起，点击即刻发送。支持斗鱼 / 虎牙 / B站直播 / YouTube / Mildom。
+// @version      1.2.0
+// @description  右侧快速发射面板：默认只展示少量常用词条，最多支持 100 个词条，其余折叠在「更多」中分页查看，点击空白自动收起，点击即刻发送。支持斗鱼 / 虎牙 / B站直播 / YouTube / Mildom。
 // @author       Tsingyun
 // @homepageURL  https://github.com/Tsingyun/quickfire-danmaku
 // @supportURL   https://github.com/Tsingyun/quickfire-danmaku/issues
@@ -33,7 +33,9 @@
     const EXPAND_KEY = 'qf_expand_v1';
     const DEFAULT_WORDS = ['草', 'omg', 'oh no', '?', '哈哈', '我去'];
     const MAX_LEN = 30;
-    const MAX_WORDS = 15;
+    const MAX_WORDS = 100;
+    const MAX_EXPAND = 15;
+    const DRAWER_PAGE_SIZE = 8;
     const DEFAULT_EXPAND = 5;
     const PANEL_W = 120;
 
@@ -249,6 +251,7 @@
     let expandCount = loadExpandCount();
     let open = false;
     let foldOpen = false;
+    let drawerPage = 0;
     let statusTimer = null;
 
     function loadWords() {
@@ -270,7 +273,7 @@
     function loadExpandCount() {
         try {
             const n = parseInt(localStorage.getItem(EXPAND_KEY), 10);
-            if (Number.isFinite(n)) return Math.min(MAX_WORDS, Math.max(1, n));
+            if (Number.isFinite(n)) return Math.min(MAX_EXPAND, Math.max(1, n));
         } catch (e) { /* 忽略 */ }
         return DEFAULT_EXPAND;
     }
@@ -552,6 +555,22 @@
     padding: 0 5px; gap: 0; font-size: 11px;
   }
   .drawer .word-icon { display: none; }
+  .drawer-pager {
+    flex: none; display: flex; align-items: center; justify-content: space-between; gap: 4px;
+    padding: 6px 6px 7px; border-top: 1px solid var(--qf-line);
+  }
+  .drawer-pager .pg {
+    flex: none; width: 24px; height: 24px; display: grid; place-items: center;
+    border: 1px solid #d5ecf8; border-radius: 7px; background: #fff;
+    color: var(--qf-primary-deep); font-size: 15px; font-weight: 600; line-height: 1; cursor: pointer;
+    transition: background .16s, border-color .16s, transform .16s;
+  }
+  .drawer-pager .pg:hover:not(:disabled) { background: #eafaff; border-color: #9fdcf4; }
+  .drawer-pager .pg:active:not(:disabled) { transform: scale(.94); }
+  .drawer-pager .pg:disabled { opacity: .3; cursor: default; }
+  .drawer-pager .page-info {
+    flex: 1; min-width: 0; text-align: center; font-size: 10px; font-weight: 600; color: #6f8da3; white-space: nowrap;
+  }
 
   @media (prefers-reduced-motion: reduce) {
     .tab, .word, .word-icon, .more, .edit-btn, .icon, .stepper .step, .editor .row button, .add { transition: none !important; }
@@ -575,7 +594,7 @@
     </button>
   </div>
   <div class="body">
-    <div class="help" id="helpBox" hidden>点击词条即刻发送<br>「修改」可增删词条并用 ↑ ↓ 调顺序<br>词条较多时点「更多」在左侧展开</div>
+    <div class="help" id="helpBox" hidden>点击词条即刻发送<br>「修改」可增删词条（最多 100 个）并调顺序<br>其余词条折叠在「更多」里翻页查看</div>
     <div id="words"></div>
     <div class="actions">
       <button class="more" id="moreBtn" type="button" hidden aria-expanded="false">
@@ -639,11 +658,14 @@
 
     function renderDrawer() {
         const rest = words.slice(expandCount);
+        const totalPages = Math.max(1, Math.ceil(rest.length / DRAWER_PAGE_SIZE));
         if (!foldOpen || !rest.length) {
             drawer.hidden = true;
             drawer.innerHTML = '';
+            drawerPage = 0;
             return;
         }
+        drawerPage = Math.min(totalPages - 1, Math.max(0, drawerPage));
         drawer.hidden = false;
         drawer.innerHTML = '';
 
@@ -659,10 +681,37 @@
 
         const listEl = document.createElement('div');
         listEl.className = 'drawer-list';
-        rest.forEach(w => listEl.appendChild(createWordButton(w)));
+        rest.slice(drawerPage * DRAWER_PAGE_SIZE, (drawerPage + 1) * DRAWER_PAGE_SIZE)
+            .forEach(w => listEl.appendChild(createWordButton(w)));
+
+        const pager = document.createElement('div');
+        pager.className = 'drawer-pager';
+        const prev = document.createElement('button');
+        prev.type = 'button';
+        prev.className = 'pg';
+        prev.title = '上一页';
+        prev.setAttribute('aria-label', '上一页');
+        prev.textContent = '‹';
+        prev.disabled = drawerPage <= 0;
+        prev.addEventListener('click', () => { drawerPage--; renderDrawer(); });
+        const info = document.createElement('span');
+        info.className = 'page-info';
+        info.textContent = (drawerPage + 1) + ' / ' + totalPages;
+        const next = document.createElement('button');
+        next.type = 'button';
+        next.className = 'pg';
+        next.title = '下一页';
+        next.setAttribute('aria-label', '下一页');
+        next.textContent = '›';
+        next.disabled = drawerPage >= totalPages - 1;
+        next.addEventListener('click', () => { drawerPage++; renderDrawer(); });
+        pager.appendChild(prev);
+        pager.appendChild(info);
+        pager.appendChild(next);
 
         drawer.appendChild(headEl);
         drawer.appendChild(listEl);
+        drawer.appendChild(pager);
     }
 
     function syncMore() {
@@ -826,10 +875,10 @@
         const foldInput = document.createElement('input');
         foldInput.type = 'number';
         foldInput.min = '1';
-        foldInput.max = String(MAX_WORDS);
+        foldInput.max = String(MAX_EXPAND);
         foldInput.step = '1';
         foldInput.value = String(expandCount);
-        foldInput.title = '默认展开按钮数量（1-' + MAX_WORDS + '）';
+        foldInput.title = '默认展开按钮数量（1-' + MAX_EXPAND + '）';
         const plusBtn = document.createElement('button');
         plusBtn.type = 'button';
         plusBtn.className = 'step';
@@ -839,13 +888,13 @@
         const readFold = () => {
             let n = parseInt(foldInput.value, 10);
             if (!Number.isFinite(n)) n = expandCount;
-            return Math.min(MAX_WORDS, Math.max(1, n));
+            return Math.min(MAX_EXPAND, Math.max(1, n));
         };
         minusBtn.addEventListener('click', () => {
             foldInput.value = String(Math.max(1, readFold() - 1));
         });
         plusBtn.addEventListener('click', () => {
-            foldInput.value = String(Math.min(MAX_WORDS, readFold() + 1));
+            foldInput.value = String(Math.min(MAX_EXPAND, readFold() + 1));
         });
         foldInput.addEventListener('blur', () => {
             foldInput.value = String(readFold());
@@ -886,7 +935,7 @@
                 saveWords();
                 const rawFold = parseInt(foldInput.value, 10);
                 if (Number.isFinite(rawFold)) {
-                    expandCount = Math.min(MAX_WORDS, Math.max(1, rawFold));
+                    expandCount = Math.min(MAX_EXPAND, Math.max(1, rawFold));
                     saveExpandCount();
                 }
                 setStatus(words.length ? '已保存' : '词条已清空');
